@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Список покупок</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+            padding: 16px;
+            padding-bottom: 80px;
+        }
+
+        /* Telegram темы (автоматически подхватятся в Mini App) */
+        :root {
+            --tg-bg: var(--tg-theme-bg-color, #ffffff);
+            --tg-text: var(--tg-theme-text-color, #000000);
+            --tg-hint: var(--tg-theme-hint-color, #999999);
+            --tg-link: var(--tg-theme-link-color, #2481cc);
+            --tg-button: var(--tg-theme-button-color, #2481cc);
+            --tg-button-text: var(--tg-theme-button-text-color, #ffffff);
+        }
+
+        .header {
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 24px;
+            margin-bottom: 12px;
+        }
+
+        .list-selector {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--tg-hint, #ddd);
+            padding-bottom: 12px;
+        }
+
+        .list-btn {
+            background: var(--tg-bg);
+            border: 1px solid var(--tg-hint, #ccc);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            color: var(--tg-text);
+            transition: all 0.2s;
+        }
+
+        .list-btn.active {
+            background: var(--tg-button, #2481cc);
+            color: var(--tg-button-text, white);
+            border-color: var(--tg-button, #2481cc);
+        }
+
+        .new-list-btn {
+            background: none;
+            border: 1px dashed var(--tg-link, #2481cc);
+            color: var(--tg-link, #2481cc);
+        }
+
+        .stats {
+            background: var(--tg-bg);
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 20px;
+            border: 1px solid var(--tg-hint, #eee);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .stat-card {
+            flex: 1;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--tg-hint);
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .add-form {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .add-form input {
+            flex: 2;
+            padding: 10px;
+            border: 1px solid var(--tg-hint, #ccc);
+            border-radius: 8px;
+            background: var(--tg-bg);
+            color: var(--tg-text);
+        }
+
+        .price-input {
+            flex: 1;
+            min-width: 100px;
+        }
+
+        .add-btn {
+            background: var(--tg-button, #2481cc);
+            color: var(--tg-button-text, white);
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .items-list {
+            list-style: none;
+        }
+
+        .item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            border-bottom: 1px solid var(--tg-hint, #eee);
+            background: var(--tg-bg);
+        }
+
+        .item-check {
+            width: 22px;
+            height: 22px;
+            cursor: pointer;
+        }
+
+        .item-name {
+            flex: 2;
+            font-size: 16px;
+        }
+
+        .item-name.checked {
+            text-decoration: line-through;
+            color: var(--tg-hint);
+        }
+
+        .item-price {
+            font-size: 14px;
+            font-weight: 500;
+            min-width: 70px;
+            text-align: right;
+        }
+
+        .delete-item {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            color: var(--tg-hint);
+            padding: 0 4px;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .action-btn {
+            background: var(--tg-bg);
+            border: 1px solid var(--tg-hint);
+            padding: 10px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            color: var(--tg-text);
+            flex: 1;
+            text-align: center;
+        }
+
+        .danger-btn {
+            border-color: #ff3b30;
+            color: #ff3b30;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: var(--tg-hint);
+        }
+
+        @media (max-width: 500px) {
+            .add-form {
+                flex-direction: column;
+            }
+            .stats {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📋 Мои списки</h1>
+    </div>
+
+    <div class="list-selector" id="listSelector"></div>
+
+    <div class="stats" id="statsPanel">
+        <div class="stat-card">
+            <div class="stat-label">💰 Плановая сумма</div>
+            <div class="stat-value" id="plannedSum">0 ₽</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">✅ Потрачено</div>
+            <div class="stat-value" id="spentSum">0 ₽</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">📌 Осталось</div>
+            <div class="stat-value" id="remainingSum">0 ₽</div>
+        </div>
+    </div>
+
+    <div class="add-form">
+        <input type="text" id="itemName" placeholder="Название товара" autocomplete="off">
+        <input type="number" id="itemPrice" placeholder="Цена (₽)" step="1" value="0" class="price-input">
+        <button class="add-btn" id="addBtn">➕ Добавить</button>
+    </div>
+
+    <ul class="items-list" id="itemsList"></ul>
+
+    <div class="action-buttons">
+        <button class="action-btn" id="copyListBtn">📋 Сделать скриншот (текст)</button>
+        <button class="action-btn danger-btn" id="clearPurchasedBtn">🧹 Очистить купленные</button>
+    </div>
+
+    <script>
+        // ---------- ДАННЫЕ ----------
+        // Стартовые данные (4 раздела с примерами)
+        const defaultLists = {
+            "Продукты": {
+                id: "groceries",
+                items: [
+                    { id: Date.now() + 1, name: "Молоко", price: 89, checked: false },
+                    { id: Date.now() + 2, name: "Хлеб", price: 45, checked: false },
+                    { id: Date.now() + 3, name: "Яйца", price: 120, checked: true }
+                ]
+            },
+            "Для дома": {
+                id: "home",
+                items: [
+                    { id: Date.now() + 4, name: "Средство для мытья посуды", price: 0, checked: false },
+                    { id: Date.now() + 5, name: "Губки", price: 99, checked: false }
+                ]
+            },
+            "Хочу на ДР": {
+                id: "birthday",
+                items: [
+                    { id: Date.now() + 6, name: "Наушники", price: 3500, checked: false },
+                    { id: Date.now() + 7, name: "Книга", price: 800, checked: false }
+                ]
+            },
+            "Мечты": {
+                id: "dreams",
+                items: [
+                    { id: Date.now() + 8, name: "Новый ноутбук", price: 80000, checked: false },
+                    { id: Date.now() + 9, name: "Путешествие", price: 50000, checked: false }
+                ]
+            }
+        };
+
+        // Загружаем из localStorage или создаём стандартные
+        let shoppingLists = loadLists();
+        let currentListName = localStorage.getItem("currentList") || "Продукты";
+
+        // Убедимся, что текущий список существует
+        if (!shoppingLists[currentListName]) {
+            currentListName = Object.keys(shoppingLists)[0];
+        }
+
+        // ---------- ФУНКЦИИ СОХРАНЕНИЯ ----------
+        function saveLists() {
+            localStorage.setItem("shoppingAppData", JSON.stringify(shoppingLists));
+            localStorage.setItem("currentList", currentListName);
+        }
+
+        function loadLists() {
+            const saved = localStorage.getItem("shoppingAppData");
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                // Добавляем id для старых данных, если нет
+                for (let listName in parsed) {
+                    parsed[listName].items = parsed[listName].items.map(item => ({
+                        ...item,
+                        id: item.id || Date.now() + Math.random()
+                    }));
+                }
+                return parsed;
+            }
+            return defaultLists;
+        }
+
+        // ---------- РАСЧЕТ СУММ ----------
+        function calculateSums(items) {
+            let planned = 0;
+            let spent = 0;
+            items.forEach(item => {
+                const price = item.price || 0;
+                if (item.checked) {
+                    spent += price;
+                } else {
+                    planned += price;
+                }
+            });
+            return { planned, spent, remaining: planned - spent };
+        }
+
+        // ---------- ОТРИСОВКА ВСЕГО ИНТЕРФЕЙСА ----------
+        function render() {
+            renderListSelector();
+            renderCurrentList();
+        }
+
+        function renderListSelector() {
+            const container = document.getElementById("listSelector");
+            const listNames = Object.keys(shoppingLists);
+            container.innerHTML = "";
+
+            listNames.forEach(name => {
+                const btn = document.createElement("button");
+                btn.textContent = name;
+                btn.className = "list-btn";
+                if (name === currentListName) btn.classList.add("active");
+                btn.onclick = () => {
+                    currentListName = name;
+                    saveLists();
+                    render();
+                };
+                container.appendChild(btn);
+            });
+
+            // Кнопка "Новый список"
+            const newBtn = document.createElement("button");
+            newBtn.textContent = "+ Новый";
+            newBtn.className = "list-btn new-list-btn";
+            newBtn.onclick = () => {
+                const listName = prompt("Введите название нового списка:");
+                if (listName && !shoppingLists[listName]) {
+                    shoppingLists[listName] = { id: Date.now(), items: [] };
+                    currentListName = listName;
+                    saveLists();
+                    render();
+                } else if (listName && shoppingLists[listName]) {
+                    alert("Список с таким названием уже есть");
+                }
+            };
+            container.appendChild(newBtn);
+        }
+
+        function renderCurrentList() {
+            const currentList = shoppingLists[currentListName];
+            if (!currentList) return;
+
+            const items = currentList.items || [];
+            const { planned, spent, remaining } = calculateSums(items);
+
+            // Обновляем статистику
+            document.getElementById("plannedSum").innerText = planned + " ₽";
+            document.getElementById("spentSum").innerText = spent + " ₽";
+            document.getElementById("remainingSum").innerText = remaining + " ₽";
+
+            // Отрисовка списка товаров
+            const container = document.getElementById("itemsList");
+            if (items.length === 0) {
+                container.innerHTML = '<div class="empty-state">✨ Добавьте первый товар ✨</div>';
+                return;
+            }
+
+            container.innerHTML = "";
+            items.forEach(item => {
+                const li = document.createElement("li");
+                li.className = "item";
+
+                const checkbox = document.createElement("input");
+                checkbox.type = "checkbox";
+                checkbox.className = "item-check";
+                checkbox.checked = item.checked;
+                checkbox.onchange = (e) => {
+                    item.checked = e.target.checked;
+                    saveLists();
+                    renderCurrentList(); // перерисуем только список (статистику и чекбоксы)
+                };
+
+                const nameSpan = document.createElement("span");
+                nameSpan.className = "item-name";
+                if (item.checked) nameSpan.classList.add("checked");
+                nameSpan.textContent = item.name;
+
+                const priceSpan = document.createElement("span");
+                priceSpan.className = "item-price";
+                const priceValue = item.price || 0;
+                priceSpan.textContent = priceValue > 0 ? priceValue + " ₽" : "—";
+
+                const deleteBtn = document.createElement("button");
+                deleteBtn.textContent = "🗑";
+                deleteBtn.className = "delete-item";
+                deleteBtn.onclick = () => {
+                    const index = items.findIndex(i => i.id === item.id);
+                    if (index !== -1) items.splice(index, 1);
+                    saveLists();
+                    renderCurrentList();
+                };
+
+                li.appendChild(checkbox);
+                li.appendChild(nameSpan);
+                li.appendChild(priceSpan);
+                li.appendChild(deleteBtn);
+                container.appendChild(li);
+            });
+        }
+
+        // ---------- ДОБАВЛЕНИЕ ТОВАРА ----------
+        function addItem() {
+            const nameInput = document.getElementById("itemName");
+            const priceInput = document.getElementById("itemPrice");
+            const name = nameInput.value.trim();
+            let price = parseFloat(priceInput.value);
+
+            if (!name) {
+                alert("Введите название товара");
+                return;
+            }
+
+            if (isNaN(price)) price = 0;
+
+            const newItem = {
+                id: Date.now(),
+                name: name,
+                price: price,
+                checked: false
+            };
+
+            shoppingLists[currentListName].items.push(newItem);
+            saveLists();
+            nameInput.value = "";
+            priceInput.value = "0";
+            renderCurrentList();
+        }
+
+        // ---------- КОПИРОВАТЬ ТЕКСТОМ (для скрина) ----------
+        function copyListAsText() {
+            const currentList = shoppingLists[currentListName];
+            const items = currentList.items || [];
+            const date = new Date().toLocaleDateString();
+            let text = `🛒 ${currentListName} (${date})\n`;
+            text += `━━━━━━━━━━━━━━━━━━━━\n`;
+
+            items.forEach(item => {
+                const status = item.checked ? "✅" : "☐";
+                const priceText = (item.price && item.price > 0) ? ` — ${item.price}₽` : "";
+                text += `${status} ${item.name}${priceText}\n`;
+            });
+
+            const { planned, spent } = calculateSums(items);
+            text += `━━━━━━━━━━━━━━━━━━━━\n`;
+            text += `💰 План: ${planned}₽ | Потрачено: ${spent}₽\n`;
+
+            navigator.clipboard.writeText(text);
+            alert("✅ Текст скопирован, можно вставить в любое место и сделать скриншот!");
+        }
+
+        // ---------- ОЧИСТИТЬ КУПЛЕННЫЕ ----------
+        function clearPurchased() {
+            const currentList = shoppingLists[currentListName];
+            currentList.items = currentList.items.filter(item => !item.checked);
+            saveLists();
+            renderCurrentList();
+        }
+
+        // ---------- ПОДПИСКА НА СОБЫТИЯ ----------
+        document.getElementById("addBtn").addEventListener("click", addItem);
+        document.getElementById("copyListBtn").addEventListener("click", copyListAsText);
+        document.getElementById("clearPurchasedBtn").addEventListener("click", clearPurchased);
+
+        // Позволяем ввод цены через Enter в любом поле
+        document.getElementById("itemName").addEventListener("keypress", (e) => {
+            if (e.key === "Enter") addItem();
+        });
+        document.getElementById("itemPrice").addEventListener("keypress", (e) => {
+            if (e.key === "Enter") addItem();
+        });
+
+        // Telegram WebApp готовность (чтобы тема работала)
+        if (window.Telegram && window.Telegram.WebApp) {
+            window.Telegram.WebApp.ready();
+            window.Telegram.WebApp.expand();
+        }
+
+        // Первый рендер
+        render();
+    </script>
+</body>
+</html>
